@@ -46,6 +46,16 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start session"].waitForExistence(timeout: 10), "Session didn't end")
         XCTAssertEqual(app.state, .runningForeground, "Sense stopped running after a Health session")
 
+        // Settings opens from the header button and closes again.
+        // Other tabs' headers can be in the tree too; tap the one on screen.
+        let gear = app.buttons.matching(identifier: "Settings").allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(gear, "No Settings button on Monitor")
+        gear?.tap()
+        let close = app.buttons["Close settings"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Settings didn't open")
+        close.tap()
+        XCTAssertTrue(app.buttons["Start session"].waitForExistence(timeout: 5), "Settings didn't close")
+
         // Relaunch: the app must start straight into Monitor.
         app.terminate()
         app.launch()
