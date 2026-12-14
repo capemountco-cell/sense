@@ -38,6 +38,10 @@ targets:
           subpath: $(CONTENTS_FOLDER_PATH)/Watch
     entitlements:
       path: Sense/Sense.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.com.capemount.sense]
     info:
       path: Sense/Info.plist
       properties:
@@ -77,6 +81,8 @@ targets:
       - package: SenseKit
     entitlements:
       path: SenseWidgets/SenseWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.capemount.sense]
     info:
       path: SenseWidgets/Info.plist
       properties:
@@ -103,6 +109,9 @@ targets:
       - package: SenseKit
     entitlements:
       path: SenseWatch/SenseWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     info:
       path: SenseWatch/Info.plist
       properties:

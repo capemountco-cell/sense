@@ -19,6 +19,12 @@ APP="build/Build/Products/Release-iphoneos/Sense.app"
 [ -d "$APP/Watch/SenseWatch.app" ] || { echo "error: watch app missing"; exit 1; }
 
 PB=/usr/libexec/PlistBuddy
+
+# XcodeGen rewrites these files from project.yml; refuse to package if a capability went missing.
+grep -q "com.apple.developer.healthkit" Sense/Sense.entitlements || { echo "error: Sense.entitlements lost HealthKit"; exit 1; }
+grep -q "group.$BASE_ID" Sense/Sense.entitlements || { echo "error: Sense.entitlements lost the App Group"; exit 1; }
+grep -q "group.$BASE_ID" SenseWidgets/SenseWidgets.entitlements || { echo "error: widget entitlements lost the App Group"; exit 1; }
+grep -q "com.apple.developer.healthkit" SenseWatch/SenseWatch.entitlements || { echo "error: watch entitlements lost HealthKit"; exit 1; }
 WORK="$(mktemp -d)"
 rm -rf dist && mkdir -p dist
 DIST="$(pwd)/dist"
@@ -64,7 +70,11 @@ make_ipa() {
   else
     echo "  watch:     (not included)"
   fi
-  echo "  app group: $(codesign -d --entitlements :- "$app" 2>/dev/null | grep -o 'group\.[^<]*' | head -1)"
+  local ents
+  ents="$(codesign -d --entitlements - --xml "$app" 2>/dev/null || codesign -d --entitlements :- "$app" 2>/dev/null || true)"
+  echo "  app group: $(echo "$ents" | grep -o 'group\.[^<]*' | head -1)"
+  echo "$ents" | grep -q "$group" || { echo "error: $out is missing the App Group entitlement"; exit 1; }
+  echo "$ents" | grep -q "com.apple.developer.healthkit" || { echo "error: $out is missing the HealthKit entitlement"; exit 1; }
 }
 
 make_ipa "$BASE_ID" "Sense"
