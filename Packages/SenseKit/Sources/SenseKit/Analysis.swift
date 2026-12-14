@@ -123,6 +123,8 @@ public struct LiveStats: Sendable {
     public private(set) var lastAlertLevel: AlertLevel = .none
     /// Minimum time between repeat alerts of the same or lower severity.
     public var alertCooldown: TimeInterval = 60
+    /// While heart rate stays out of range, remind again this often (nil: alert once per episode).
+    public var repeatInterval: TimeInterval? = 120
 
     public init(thresholds: Thresholds = .init()) {
         self.thresholds = thresholds
@@ -163,7 +165,14 @@ public struct LiveStats: Sendable {
         let previous = level
         let new = AlertLevel.of(bpm: s.bpm, baseline: baseline, thresholds: thresholds)
         level = new
-        guard new != .none, new != previous else { return nil }
+        guard new != .none else { return nil }
+        if new == previous {
+            // Still out of range: a gentle reminder until it settles.
+            guard let every = repeatInterval, let last = lastAlertAt, s.time.timeIntervalSince(last) >= every else { return nil }
+            lastAlertAt = s.time
+            lastAlertLevel = new
+            return new
+        }
         let cooledDown = lastAlertAt.map { s.time.timeIntervalSince($0) >= alertCooldown } ?? true
         let worse = new.severity > lastAlertLevel.severity || new.isHigh != lastAlertLevel.isHigh
         guard cooledDown || worse else { return nil }
@@ -181,13 +190,21 @@ public struct OrthostaticResult: Equatable, Sendable {
     public var rise: Double { peakSustained - baseline }
     public var timeToPeak: TimeInterval
     public var observed: TimeInterval
-    public var meetsCriterion: Bool { rise >= OrthostaticAnalyzer.requiredRise }
+    /// A sustained rise of 30 bpm or more, or a sustained heart rate of 120 bpm or more, within 10 minutes of
+    /// standing: the heart-rate part of the usual tilt/stand-test criteria.
+    public var meetsCriterion: Bool { rise >= OrthostaticAnalyzer.requiredRise || peakSustained >= OrthostaticAnalyzer.requiredSustainedHR }
+    public var criterionReason: String? {
+        if rise >= OrthostaticAnalyzer.requiredRise { return "Rise of 30 bpm or more" }
+        if peakSustained >= OrthostaticAnalyzer.requiredSustainedHR { return "Held 120 bpm or more" }
+        return nil
+    }
     /// True once the full 10 minutes after standing were recorded.
     public var isComplete: Bool { observed >= OrthostaticAnalyzer.window - 15 }
 }
 
 public enum OrthostaticAnalyzer {
     public static let requiredRise: Double = 30
+    public static let requiredSustainedHR: Double = 120
     public static let window: TimeInterval = 600
     public static let sustain: TimeInterval = 30
     public static let baselineSpan: TimeInterval = 120

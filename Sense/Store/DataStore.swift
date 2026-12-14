@@ -127,6 +127,7 @@ final class DataStore: ObservableObject {
             if s.symptoms.isEmpty { s.symptoms = existing.symptoms }
             if s.notes.isEmpty { s.notes = existing.notes }
             if s.standUpAt == nil { s.standUpAt = existing.standUpAt }
+            if s.activities.isEmpty { s.activities = existing.activities }
         }
         save(s)
     }

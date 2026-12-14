@@ -5,15 +5,26 @@ import SenseKit
 struct SymptomPickerView: View {
     var title: String
     var initial: [Symptom]
-    var onSave: ([Symptom]) -> Void
+    var initialActivities: [String] = []
+    var onSave: ([Symptom], [String]) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var picked: [String: Int] = [:]
     @State private var custom = ""
+    @State private var activities: Set<String> = []
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    Text("What were you doing?").font(SenseFont.medium(17)).foregroundStyle(Palette.foreground)
+                    FlowLayout(spacing: 8) {
+                        ForEach(SessionRecord.activityOptions, id: \.self) { a in
+                            ChoiceChip(title: a, selected: activities.contains(a), tint: Palette.blue) {
+                                if activities.contains(a) { activities.remove(a) } else { activities.insert(a) }
+                            }
+                        }
+                    }
+                    Text("Symptoms").font(SenseFont.medium(17)).foregroundStyle(Palette.foreground).padding(.top, 6)
                     Text("Tap once for mild, again for moderate, again for severe.")
                         .font(SenseFont.regular(15)).foregroundStyle(Palette.secondary)
                     FlowLayout(spacing: 8) {
@@ -44,7 +55,8 @@ struct SymptomPickerView: View {
             .safeAreaInset(edge: .bottom) {
                 Button("Save") {
                     let now = Date()
-                    onSave(picked.map { Symptom(name: $0.key, severity: $0.value, time: now) }.sorted { $0.name < $1.name })
+                    onSave(picked.map { Symptom(name: $0.key, severity: $0.value, time: now) }.sorted { $0.name < $1.name },
+                           SessionRecord.activityOptions.filter { activities.contains($0) })
                     dismiss()
                 }
                 .buttonStyle(.pill)
@@ -60,6 +72,7 @@ struct SymptomPickerView: View {
         .presentationDetents([.large])
         .onAppear {
             picked = Dictionary(initial.map { ($0.name, $0.severity) }, uniquingKeysWith: { a, _ in a })
+            activities = Set(initialActivities)
         }
     }
 

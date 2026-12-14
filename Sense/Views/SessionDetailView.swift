@@ -50,9 +50,10 @@ struct SessionDetailView: View {
         .onAppear { notes = s.notes }
         .onDisappear { saveNotes() }
         .sheet(isPresented: $showSymptoms) {
-            SymptomPickerView(title: "Symptoms", initial: s.symptoms) { list in
+            SymptomPickerView(title: "Symptoms & activity", initial: s.symptoms, initialActivities: s.activities) { list, acts in
                 guard var cur = store.session(sessionID) else { return }
                 cur.symptoms = list
+                cur.activities = acts
                 store.save(cur)
             }
         }
@@ -184,8 +185,15 @@ struct SessionDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             CardHead(icon: "list.bullet.clipboard", title: "Symptoms",
                      status: s.symptoms.isEmpty ? "None noted" : "\(s.symptoms.count) noted", color: Palette.amber) {
-                Button(s.symptoms.isEmpty ? "Add" : "Edit") { showSymptoms = true }
+                Button(s.symptoms.isEmpty && s.activities.isEmpty ? "Add" : "Edit") { showSymptoms = true }
                     .buttonStyle(.pill(.ink, fullWidth: false))
+            }
+            if !s.activities.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "figure.walk").foregroundStyle(Palette.blue)
+                    Text(s.activities.joined(separator: " · ")).foregroundStyle(Palette.foreground)
+                }
+                .font(SenseFont.regular(15))
             }
             if !s.symptoms.isEmpty {
                 FlowLayout(spacing: 8) {
@@ -281,7 +289,7 @@ struct StandingCard: View {
         let r = session.orthostatic()
         VStack(alignment: .leading, spacing: 12) {
             CardHead(icon: "figure.stand", title: "Standing check",
-                     status: r.map { $0.meetsCriterion ? "Rapid rise · ≥30 bpm" : "Within 30 bpm" } ?? "Not enough data",
+                     status: r.map { $0.criterionReason ?? "Rise under 30 bpm" } ?? "Not enough data",
                      color: r?.meetsCriterion == true ? Palette.orange : Palette.green)
             if let r {
                 HStack(spacing: 0) {
@@ -313,7 +321,7 @@ struct StandingCard: View {
         var s = "Heart rate held \(Format.bpm(abs(r.rise))) bpm \(r.rise >= 0 ? "above" : "below") your resting average for at least 30 seconds, \(Format.duration(r.timeToPeak)) after standing."
         if !r.isComplete { s += " Only \(Format.duration(r.observed)) of the 10 minutes were recorded." }
         if r.meetsCriterion {
-            s += " A sustained rise of 30 bpm or more within 10 minutes of standing, with symptoms and no big drop in blood pressure, is something to discuss with a clinician. Sense can't measure blood pressure."
+            s += " A sustained rise of 30 bpm or more (or a heart rate held at 120 or more) within 10 minutes of standing, with symptoms and no big drop in blood pressure, is worth discussing with a clinician. This response is physiological, not a sign of anxiety. Sense can't measure blood pressure."
         }
         return s
     }

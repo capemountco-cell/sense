@@ -150,6 +150,32 @@ struct SettingsView: View {
         return card("Alerts", glow: Palette.rose) {
             Toggle("Haptic alerts on iPhone", isOn: $store.settings.hapticAlerts)
                 .font(SenseFont.regular(16)).tint(Palette.green).frame(minHeight: 48)
+            Toggle(isOn: $store.settings.repeatAlerts) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Remind until it settles").font(SenseFont.regular(16))
+                    Text("Every 2 minutes while heart rate stays out of range").font(SenseFont.regular(13)).foregroundStyle(Palette.secondary)
+                }
+            }
+            .tint(Palette.green).frame(minHeight: 52)
+            if let until = store.settings.alertsPausedUntil, until > Date() {
+                HStack {
+                    Image(systemName: "bell.slash").foregroundStyle(Palette.amber)
+                    Text("Paused until \(until.shortTime)").font(SenseFont.regular(15)).foregroundStyle(Palette.foreground)
+                    Spacer()
+                    Button("Resume") { store.settings.alertsPausedUntil = nil }
+                        .buttonStyle(.pill(.ink, fullWidth: false))
+                }
+                .frame(minHeight: 52)
+            } else {
+                HStack(spacing: 8) {
+                    Button("Pause 1 h") { store.settings.alertsPausedUntil = Date().addingTimeInterval(3600) }
+                        .buttonStyle(.pill(.ink))
+                    Button("Pause 3 h") { store.settings.alertsPausedUntil = Date().addingTimeInterval(3 * 3600) }
+                        .buttonStyle(.pill(.ink))
+                }
+                Text("For social settings or after activity. Sessions keep recording.")
+                    .font(SenseFont.regular(13)).foregroundStyle(Palette.secondary)
+            }
             NavigationLink(value: "thresholds") {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {

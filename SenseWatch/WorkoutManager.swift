@@ -41,6 +41,7 @@ final class WorkoutManager: NSObject, ObservableObject {
     func apply(settings s: AppSettings) {
         settings = s
         live.thresholds = s.thresholds
+        live.repeatInterval = s.repeatAlerts ? 120 : nil
         if let d = try? JSONEncoder().encode(s) { UserDefaults.standard.set(d, forKey: Self.settingsKey) }
     }
 
@@ -93,7 +94,9 @@ final class WorkoutManager: NSObject, ObservableObject {
             record = rec
             startDate = start
             standUpAt = nil
-            live = LiveStats(thresholds: settings.thresholds)
+            var l = LiveStats(thresholds: settings.thresholds)
+            l.repeatInterval = settings.repeatAlerts ? 120 : nil
+            live = l
             isRunning = true
             WKInterfaceDevice.current().play(.start)
             phone.sendState(running: true, id: rec.id, start: start)
@@ -148,7 +151,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         if let last = rec.samples.last, last.time >= date { return }
         rec.samples.append(s)
         record = rec
-        if let level = live.add(s) {
+        if let level = live.add(s), !settings.alertsPaused(at: date) {
             WKInterfaceDevice.current().play(level.isHigh ? (level.severity >= 2 ? .failure : .directionUp) : .directionDown)
         }
         phone.sendHeartRate(id: rec.id, bpm: bpm, at: date)

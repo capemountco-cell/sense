@@ -107,6 +107,29 @@ final class SenseKitTests: XCTestCase {
         XCTAssertNil(live.add(HRSample(time: t0.addingTimeInterval(14), bpm: 130)))
     }
 
+    func testRepeatAlertsWhileOutOfRange() {
+        var live = LiveStats()
+        live.repeatInterval = 120
+        XCTAssertEqual(live.add(HRSample(time: t0, bpm: 130)), .high1)
+        XCTAssertNil(live.add(HRSample(time: t0.addingTimeInterval(60), bpm: 131)))
+        XCTAssertEqual(live.add(HRSample(time: t0.addingTimeInterval(121), bpm: 132)), .high1)
+        XCTAssertNil(live.add(HRSample(time: t0.addingTimeInterval(150), bpm: 132)))
+
+        var once = LiveStats()
+        once.repeatInterval = nil
+        XCTAssertEqual(once.add(HRSample(time: t0, bpm: 130)), .high1)
+        XCTAssertNil(once.add(HRSample(time: t0.addingTimeInterval(500), bpm: 131)))
+    }
+
+    func testAlertsPause() {
+        var s = AppSettings()
+        XCTAssertFalse(s.alertsPaused(at: t0))
+        s.alertsPausedUntil = t0.addingTimeInterval(3600)
+        XCTAssertTrue(s.alertsPaused(at: t0))
+        XCTAssertFalse(s.alertsPaused(at: t0.addingTimeInterval(3601)))
+        XCTAssertFalse(AlertLevel.high1.advice.isEmpty)
+    }
+
     // MARK: Standing check
 
     func testOrthostaticRiseMeetsCriterion() throws {
@@ -132,6 +155,16 @@ final class SenseKitTests: XCTestCase {
         XCTAssertFalse(r.isComplete)
     }
 
+    func testOrthostaticSustained120CountsEvenWithSmallerRise() throws {
+        // Resting 95 (already high), standing holds ~122: rise 27 but sustained ≥120.
+        let lying = series(Array(repeating: 95, count: 60), start: t0)
+        let stand = t0.addingTimeInterval(60)
+        let r = try XCTUnwrap(OrthostaticAnalyzer.analyze(samples: lying + series(Array(repeating: 122, count: 120), start: stand), standUpAt: stand))
+        XCTAssertLessThan(r.rise, 30)
+        XCTAssertTrue(r.meetsCriterion)
+        XCTAssertEqual(r.criterionReason, "Held 120 bpm or more")
+    }
+
     func testOrthostaticNeedsRestingBaseline() {
         let s = series(Array(repeating: 90, count: 60))
         XCTAssertNil(OrthostaticAnalyzer.analyze(samples: s, standUpAt: t0))
@@ -142,7 +175,7 @@ final class SenseKitTests: XCTestCase {
     func testSessionCodableRoundTripIsCompact() throws {
         let s = SessionRecord(start: t0, end: t0.addingTimeInterval(4), source: .sensor, deviceName: "Polar",
                               samples: series([70, 71.5, 72, 90.25]), symptoms: [Symptom(name: "Dizziness", severity: 2)],
-                              notes: "Stood up", standUpAt: t0.addingTimeInterval(2))
+                              notes: "Stood up", standUpAt: t0.addingTimeInterval(2), activities: ["Standing"])
         let data = try JSONEncoder().encode(s)
         let back = try JSONDecoder().decode(SessionRecord.self, from: data)
         XCTAssertEqual(back.id, s.id)
@@ -151,6 +184,7 @@ final class SenseKitTests: XCTestCase {
         XCTAssertEqual(back.samples[2].time.timeIntervalSince(t0), 2, accuracy: 0.001)
         XCTAssertEqual(back.symptoms, s.symptoms)
         XCTAssertEqual(back.standUpAt, s.standUpAt)
+        XCTAssertEqual(back.activities, ["Standing"])
         XCTAssertEqual(back.duration, 4, accuracy: 0.001)
     }
 

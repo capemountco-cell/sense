@@ -43,8 +43,8 @@ enum ReminderScheduler {
 
     static func postAlert(level: AlertLevel, bpm: Double) {
         let content = UNMutableNotificationContent()
-        content.title = level.isHigh ? "Your heart rate is \(level.label.lowercased())" : "Your heart rate is \(level.label.lowercased())"
-        content.body = "\(Int(bpm.rounded())) bpm. Take a moment: notice your body, and try a slow breath."
+        content.title = "Heart rate \(level.label.lowercased()) · \(Int(bpm.rounded())) bpm"
+        content.body = level.advice
         content.sound = .default
         content.categoryIdentifier = "SENSE_ALERT"
         content.interruptionLevel = .timeSensitive

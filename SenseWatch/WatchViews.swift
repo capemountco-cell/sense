@@ -135,6 +135,10 @@ struct LiveSessionView: View {
                 Text("Δ \(Format.signed(live.delta))")
             }
             .font(SenseFont.regular(17)).monospacedDigit().foregroundStyle(Palette.secondary)
+            if live.level != .none {
+                Text(live.level.advice).font(SenseFont.regular(12)).foregroundStyle(Palette.level(live.level))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let stand = workout.standUpAt {
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                     let r = OrthostaticAnalyzer.analyze(samples: workout.currentSamples, standUpAt: stand)

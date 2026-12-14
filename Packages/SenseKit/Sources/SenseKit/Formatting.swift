@@ -49,7 +49,7 @@ public enum CSVExporter {
     }
 
     public static func sessions(_ list: [SessionRecord], thresholds: Thresholds) -> String {
-        var rows = ["session_id,start,end,source,device,duration_s,avg_bpm,min_bpm,max_bpm,events,stand_rise_bpm,symptoms,notes"]
+        var rows = ["session_id,start,end,source,device,duration_s,avg_bpm,min_bpm,max_bpm,events,stand_rise_bpm,activities,symptoms,notes"]
         for s in list where !s.deleted {
             let st = s.stats
             let symptoms = s.symptoms.map { "\($0.name) (\(Symptom.severityLabel($0.severity)))" }.joined(separator: "; ")
@@ -59,7 +59,7 @@ public enum CSVExporter {
                 s.source.rawValue, escape(s.deviceName ?? ""), String(Int(s.duration.rounded())),
                 st.map { String(format: "%.1f", $0.average) } ?? "", st.map { String(Int($0.minimum)) } ?? "",
                 st.map { String(Int($0.maximum)) } ?? "", String(s.events(thresholds).count), rise,
-                escape(symptoms), escape(s.notes),
+                escape(s.activities.joined(separator: "; ")), escape(symptoms), escape(s.notes),
             ].joined(separator: ","))
         }
         return rows.joined(separator: "\n") + "\n"

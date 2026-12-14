@@ -36,6 +36,15 @@ public enum AlertLevel: Int, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// What to try right now (posture first, then fluids and breathing).
+    public var advice: String {
+        switch self {
+        case .high1, .high2: return "Sit or lie down, sip some water, and try a slow breath out."
+        case .low1, .low2: return "Sit down and rest. If you feel faint, lie down with your legs raised."
+        case .none: return ""
+        }
+    }
+
     /// The level of a single reading against the thresholds. `baseline` is the recent resting mean.
     public static func of(bpm: Double, baseline: Double?, thresholds t: Thresholds) -> AlertLevel {
         let delta = baseline.map { bpm - $0 } ?? 0
@@ -148,12 +157,17 @@ public struct SessionRecord: Identifiable, Hashable, Sendable {
     public var symptoms: [Symptom]
     public var notes: String
     public var standUpAt: Date?
+    /// What the user was doing ("Standing", "Shower", …).
+    public var activities: [String]
     public var updatedAt: Date
     public var deleted: Bool
 
+    public static let activityOptions = ["Lying down", "Sitting", "Standing", "Walking", "Showering", "Eating",
+                                         "Working", "Exercise", "Socialising", "Hot room", "After sleep", "Stressful moment"]
+
     public init(id: UUID = UUID(), start: Date, end: Date? = nil, source: SessionSource, deviceName: String? = nil,
                 samples: [HRSample] = [], symptoms: [Symptom] = [], notes: String = "", standUpAt: Date? = nil,
-                updatedAt: Date = Date(), deleted: Bool = false) {
+                activities: [String] = [], updatedAt: Date = Date(), deleted: Bool = false) {
         self.id = id
         self.start = start
         self.end = end
@@ -163,6 +177,7 @@ public struct SessionRecord: Identifiable, Hashable, Sendable {
         self.symptoms = symptoms
         self.notes = notes
         self.standUpAt = standUpAt
+        self.activities = activities
         self.updatedAt = updatedAt
         self.deleted = deleted
     }
@@ -190,7 +205,7 @@ public struct SessionRecord: Identifiable, Hashable, Sendable {
 
 extension SessionRecord: Codable {
     enum CodingKeys: String, CodingKey {
-        case id, start, end, source, deviceName, samples, symptoms, notes, standUpAt, updatedAt, deleted
+        case id, start, end, source, deviceName, samples, symptoms, notes, standUpAt, activities, updatedAt, deleted
     }
 
     /// Samples are stored compactly as a flat [secondsFromStart, bpm, ...] array.
@@ -211,6 +226,7 @@ extension SessionRecord: Codable {
         try c.encode(symptoms, forKey: .symptoms)
         try c.encode(notes, forKey: .notes)
         try c.encodeIfPresent(standUpAt, forKey: .standUpAt)
+        try c.encode(activities, forKey: .activities)
         try c.encode(updatedAt, forKey: .updatedAt)
         try c.encode(deleted, forKey: .deleted)
     }
@@ -234,6 +250,7 @@ extension SessionRecord: Codable {
         symptoms = try c.decodeIfPresent([Symptom].self, forKey: .symptoms) ?? []
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
         standUpAt = try c.decodeIfPresent(Date.self, forKey: .standUpAt)
+        activities = try c.decodeIfPresent([String].self, forKey: .activities) ?? []
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? start
         deleted = try c.decodeIfPresent(Bool.self, forKey: .deleted) ?? false
     }

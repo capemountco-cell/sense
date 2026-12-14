@@ -65,7 +65,7 @@ private struct ReportPage: View {
                     .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x111315)))
             }
             if let r = s.orthostatic() {
-                Text("Standing check: resting \(Format.bpm(r.baseline)) bpm → sustained \(Format.bpm(r.peakSustained)) bpm (rise \(Format.signed(r.rise)) bpm, \(r.meetsCriterion ? "30 bpm or more" : "under 30 bpm")). Observed \(Format.duration(r.observed)) after standing.")
+                Text("Standing check: resting \(Format.bpm(r.baseline)) bpm → sustained \(Format.bpm(r.peakSustained)) bpm (rise \(Format.signed(r.rise)) bpm; \(r.criterionReason ?? "under 30 bpm and under 120")). Observed \(Format.duration(r.observed)) after standing.")
                     .font(.system(size: 12))
             }
             if !events.isEmpty {

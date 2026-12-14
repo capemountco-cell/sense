@@ -40,7 +40,7 @@ struct MonitorView: View {
             .navigationDestination(for: UUID.self) { SessionDetailView(sessionID: $0) }
         }
         .sheet(isPresented: $showSymptoms) {
-            SymptomPickerView(title: "How are you feeling?", initial: []) { recorder.addSymptoms($0) }
+            SymptomPickerView(title: "How are you feeling?", initial: []) { recorder.addSymptoms($0, activities: $1) }
         }
         .sheet(isPresented: $showSensor) { NavigationStack { SensorSetupView() } }
         .alert("Notice", isPresented: Binding(get: { recorder.notice != nil }, set: { if !$0 { recorder.notice = nil } })) {
@@ -176,6 +176,17 @@ struct MonitorView: View {
             if live.recent.count >= 2 {
                 LiveChart(samples: live.recent, thresholds: store.settings.thresholds)
                     .frame(height: 90)
+            }
+
+            if recorder.isRunning, live.level != .none {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: live.level.isHigh ? "arrow.up.heart" : "arrow.down.heart").foregroundStyle(Palette.level(live.level))
+                    Text(live.level.advice).font(SenseFont.regular(15)).foregroundStyle(Palette.foreground)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.level(live.level).opacity(0.12)))
             }
 
             if let stand = recorder.standUpAt { standingProgress(since: stand) }

@@ -7,6 +7,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var remindersEnabled: Bool = true
     public var thresholds: Thresholds = .init()
     public var hapticAlerts: Bool = true
+    /// Keep reminding while heart rate stays out of range.
+    public var repeatAlerts: Bool = true
+    /// Alerts are silent until this time (for social settings, or after exertion).
+    public var alertsPausedUntil: Date?
     public var autoConnect: Bool = true
     public var autoReconnect: Bool = true
     public var lastSensorID: String?
@@ -18,6 +22,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     public init() {}
 
+    public func alertsPaused(at date: Date) -> Bool {
+        alertsPausedUntil.map { date < $0 } ?? false
+    }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = AppSettings()
@@ -26,6 +34,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         remindersEnabled = try c.decodeIfPresent(Bool.self, forKey: .remindersEnabled) ?? d.remindersEnabled
         thresholds = try c.decodeIfPresent(Thresholds.self, forKey: .thresholds) ?? d.thresholds
         hapticAlerts = try c.decodeIfPresent(Bool.self, forKey: .hapticAlerts) ?? d.hapticAlerts
+        repeatAlerts = try c.decodeIfPresent(Bool.self, forKey: .repeatAlerts) ?? d.repeatAlerts
+        alertsPausedUntil = try c.decodeIfPresent(Date.self, forKey: .alertsPausedUntil)
         autoConnect = try c.decodeIfPresent(Bool.self, forKey: .autoConnect) ?? d.autoConnect
         autoReconnect = try c.decodeIfPresent(Bool.self, forKey: .autoReconnect) ?? d.autoReconnect
         lastSensorID = try c.decodeIfPresent(String.self, forKey: .lastSensorID)

@@ -26,6 +26,7 @@ final class SessionRecorder: ObservableObject {
     /// Symptoms added on the phone during a watch session, merged when the watch sends the session.
     private var pendingSymptoms: [UUID: [Symptom]] = [:]
     private var pendingStandUp: [UUID: Date] = [:]
+    private var pendingActivities: [UUID: [String]] = [:]
     private var watchStaleTimer: Timer?
 
     init(store: DataStore, ble: BLEHeartRateManager, watch: WatchBridge, health: HealthAccess) {
@@ -33,7 +34,7 @@ final class SessionRecorder: ObservableObject {
         self.ble = ble
         self.watch = watch
         self.health = health
-        live = LiveStats(thresholds: store.settings.thresholds)
+        live = freshLive()
 
         ble.onHeartRate = { [weak self] bpm, at in self?.ingest(bpm, at: at, from: .sensor) }
         watch.onHeartRate = { [weak self] id, bpm, at in
@@ -75,6 +76,13 @@ final class SessionRecorder: ObservableObject {
 
     func thresholdsChanged() {
         live.thresholds = store.settings.thresholds
+        live.repeatInterval = store.settings.repeatAlerts ? 120 : nil
+    }
+
+    private func freshLive() -> LiveStats {
+        var l = LiveStats(thresholds: store.settings.thresholds)
+        l.repeatInterval = store.settings.repeatAlerts ? 120 : nil
+        return l
     }
 
     // MARK: Readings
@@ -95,7 +103,7 @@ final class SessionRecorder: ObservableObject {
 
     private func alert(_ level: AlertLevel, bpm: Double, at: Date) {
         lastAlert = (level, bpm, at)
-        guard store.settings.hapticAlerts else { return }
+        guard store.settings.hapticAlerts, !store.settings.alertsPaused(at: at) else { return }
         let g = UINotificationFeedbackGenerator()
         g.notificationOccurred(level.severity >= 2 ? .error : .warning)
         if UIApplication.shared.applicationState != .active {
@@ -107,7 +115,7 @@ final class SessionRecorder: ObservableObject {
 
     func start() async {
         guard !isRunning else { return }
-        live = LiveStats(thresholds: store.settings.thresholds)
+        live = freshLive()
         standUpAt = nil
         justFinished = nil
         switch source {
@@ -172,13 +180,15 @@ final class SessionRecorder: ObservableObject {
         }
     }
 
-    func addSymptoms(_ list: [Symptom]) {
-        guard !list.isEmpty else { return }
+    func addSymptoms(_ list: [Symptom], activities: [String] = []) {
+        guard !list.isEmpty || !activities.isEmpty else { return }
         if var s = active {
             for sym in list where !s.symptoms.contains(where: { $0.name == sym.name }) { s.symptoms.append(sym) }
+            for a in activities where !s.activities.contains(a) { s.activities.append(a) }
             active = s
         } else if let id = watchSessionID {
             pendingSymptoms[id, default: []] += list
+            pendingActivities[id, default: []] += activities
         }
     }
 
@@ -188,7 +198,7 @@ final class SessionRecorder: ObservableObject {
         guard watchSessionID != id else { return }
         watchSessionID = id
         watchStart = start
-        live = LiveStats(thresholds: store.settings.thresholds)
+        live = freshLive()
         standUpAt = nil
         notice = nil
         store.isLive = true
@@ -209,6 +219,7 @@ final class SessionRecorder: ObservableObject {
             for sym in extra where !s.symptoms.contains(where: { $0.name == sym.name }) { s.symptoms.append(sym) }
         }
         if s.standUpAt == nil, let st = pendingStandUp.removeValue(forKey: s.id) { s.standUpAt = st }
+        for a in pendingActivities.removeValue(forKey: s.id) ?? [] where !s.activities.contains(a) { s.activities.append(a) }
         store.mergeIncoming(s)
         if s.id == watchSessionID {
             endWatchMirror()
