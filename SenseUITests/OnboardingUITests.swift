@@ -13,15 +13,19 @@ final class OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        tap(app.buttons["Get started"], in: app)
+        // The footer button has a fixed identifier: the keyboard's return key is also labelled "Continue".
+        let next = app.buttons["onboarding.next"]
+        tap(next, in: app)
 
         let name = app.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10), "Name field missing")
         name.tap()
         name.typeText("Alex")
-        tap(app.buttons["Continue"], in: app)
-        tap(app.buttons["Continue"], in: app)
-        tap(app.buttons["Allow and start"], in: app)
+        tap(next, in: app)
+        XCTAssertEqual(next.label, "Continue")
+        tap(next, in: app)
+        XCTAssertEqual(next.label, "Allow and start")
+        tap(next, in: app)
 
         answerPermissionPrompts(app)
 

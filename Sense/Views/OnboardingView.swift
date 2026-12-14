@@ -196,6 +196,7 @@ struct OnboardingView: View {
     private var footer: some View {
         Button(step == 3 ? "Allow and start" : (step == 0 ? "Get started" : "Continue")) { next() }
             .buttonStyle(.pill)
+            .accessibilityIdentifier("onboarding.next")
     }
 
     private func next() {
