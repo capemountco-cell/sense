@@ -2,8 +2,8 @@ import Foundation
 import UIKit
 import SenseKit
 
-/// Runs monitoring sessions: records a Bluetooth sensor on the phone, or mirrors a session
-/// the Apple Watch is recording. Keeps the live numbers (current, µ, Δ) and raises alerts.
+/// Runs monitoring sessions: records a Bluetooth sensor or the watch's Health readings on the phone,
+/// or mirrors a session the Sense watch app is recording. Keeps the live numbers (current, µ, Δ) and raises alerts.
 @MainActor
 final class SessionRecorder: ObservableObject {
     @Published private(set) var live = LiveStats()
@@ -28,6 +28,7 @@ final class SessionRecorder: ObservableObject {
     private var pendingStandUp: [UUID: Date] = [:]
     private var pendingActivities: [UUID: [String]] = [:]
     private var watchStaleTimer: Timer?
+    private var healthQuietCheck: Task<Void, Never>?
 
     init(store: DataStore, ble: BLEHeartRateManager, watch: WatchBridge, health: HealthAccess) {
         self.store = store
@@ -37,6 +38,7 @@ final class SessionRecorder: ObservableObject {
         live = freshLive()
 
         ble.onHeartRate = { [weak self] bpm, at in self?.ingest(bpm, at: at, from: .sensor) }
+        health.heartRate.onSamples = { [weak self] samples in self?.ingestHealth(samples) }
         watch.onHeartRate = { [weak self] id, bpm, at in
             guard let self else { return }
             if self.watchSessionID != id { self.beginWatchMirror(id: id, start: at) }
@@ -63,14 +65,14 @@ final class SessionRecorder: ObservableObject {
 
     var source: SessionSource { store.settings.preferredSource }
     var isRunning: Bool { active != nil || watchSessionID != nil }
-    var runningSource: SessionSource? { active != nil ? .sensor : (watchSessionID != nil ? .watch : nil) }
+    var runningSource: SessionSource? { active?.source ?? (watchSessionID != nil ? .watch : nil) }
     var sessionStart: Date? { active?.start ?? watchStart }
     var activeSamples: [HRSample] { active?.samples ?? live.recent }
 
     /// Which device's readings the monitor shows right now.
     private var displaySource: SessionSource {
         if watchSessionID != nil { return .watch }
-        if active != nil { return .sensor }
+        if let active { return active.source }
         return source
     }
 
@@ -90,7 +92,8 @@ final class SessionRecorder: ObservableObject {
     private func ingest(_ bpm: Double, at: Date, from: SessionSource) {
         guard from == displaySource else { return }
         let sample = HRSample(time: at, bpm: bpm)
-        if let level = live.add(sample), isRunning { alert(level, bpm: bpm, at: at) }
+        // Health can hand over readings that are minutes old; alert only on current ones.
+        if let level = live.add(sample), isRunning, Date().timeIntervalSince(at) < 120 { alert(level, bpm: bpm, at: at) }
         if var s = active {
             s.samples.append(sample)
             active = s
@@ -99,6 +102,18 @@ final class SessionRecorder: ObservableObject {
         store.liveBPM = Int(bpm.rounded())
         store.isLive = isRunning
         if isRunning { store.refreshWidget(force: false) }
+    }
+
+    private func ingestHealth(_ samples: [HRSample]) {
+        guard let s = active, s.source == .health else { return }
+        let fresh = HRSample.newer(samples, than: s.samples.last?.time)
+        guard !fresh.isEmpty else { return }
+        for sample in fresh { ingest(sample.bpm, at: sample.time, from: .health) }
+        if let device = health.heartRate.latestDevice, var a = active, a.deviceName != device {
+            a.deviceName = device
+            active = a
+        }
+        store.saveDraft(active ?? s)
     }
 
     private func alert(_ level: AlertLevel, bpm: Double, at: Date) {
@@ -129,7 +144,25 @@ final class SessionRecorder: ObservableObject {
             store.saveDraft(s)
             store.isLive = true
             store.refreshWidget()
+        case .health:
+            await health.requestAuthorization()
+            guard health.isAvailable else {
+                notice = "Apple Health isn't available on this device."
+                return
+            }
+            let start = Date()
+            let s = SessionRecord(start: start, source: .health, deviceName: health.heartRate.latestDevice ?? "Apple Watch")
+            active = s
+            store.saveDraft(s)
+            store.isLive = true
+            store.refreshWidget()
+            health.heartRate.startStreaming(from: start)
+            watchForQuietHealth(sessionID: s.id)
         case .watch:
+            if watch.isPaired, !watch.isAppInstalled {
+                notice = "Sense isn't installed on your Apple Watch. Choose Health to use the heart rate your watch saves to Apple Health."
+                return
+            }
             startingWatch = true
             defer { startingWatch = false }
             await health.requestAuthorization()
@@ -148,7 +181,19 @@ final class SessionRecorder: ObservableObject {
         }
     }
 
+    /// If no reading arrives soon after starting, the watch is probably only sampling every few minutes.
+    private func watchForQuietHealth(sessionID: UUID) {
+        healthQuietCheck?.cancel()
+        healthQuietCheck = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(45))
+            guard let self, !Task.isCancelled, let s = self.active, s.id == sessionID, s.samples.isEmpty else { return }
+            self.notice = "No heart rate from Health yet. Start a workout on your Apple Watch (Mind & Body or Other) so it saves a reading every few seconds. Readings take a few seconds to reach your iPhone."
+        }
+    }
+
     func stop() {
+        healthQuietCheck?.cancel()
+        health.heartRate.stopStreaming()
         if var s = active {
             s.end = Date()
             if let st = standUpAt, s.standUpAt == nil { s.standUpAt = st }

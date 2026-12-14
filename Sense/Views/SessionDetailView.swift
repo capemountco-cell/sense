@@ -80,7 +80,7 @@ struct SessionDetailView: View {
                     .minimumScaleFactor(0.7).lineLimit(1)
                 HStack(spacing: 10) {
                     Label(Format.duration(s.duration), systemImage: "clock").foregroundStyle(Palette.green)
-                    Label(s.deviceName ?? s.source.label, systemImage: s.source == .watch ? "applewatch" : "sensor.tag.radiowaves.forward")
+                    Label(s.deviceName ?? s.source.label, systemImage: s.source.symbol)
                         .foregroundStyle(Palette.secondary)
                 }
                 .font(SenseFont.regular(14)).labelStyle(CompactLabel())

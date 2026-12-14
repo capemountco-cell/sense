@@ -5,6 +5,7 @@ import HealthKit
 @MainActor
 final class HealthAccess: ObservableObject {
     let store = HKHealthStore()
+    lazy var heartRate = HealthHeartRateReader(store: store)
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 

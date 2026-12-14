@@ -15,7 +15,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var autoReconnect: Bool = true
     public var lastSensorID: String?
     public var lastSensorName: String?
-    public var preferredSource: SessionSource = .watch
+    /// Health is the default: it works with a free sideload, where the watch app can't be installed.
+    public var preferredSource: SessionSource = .health
     public var cloudBackup: Bool = false
     public var onboarded: Bool = false
     public var updatedAt: Date = .distantPast

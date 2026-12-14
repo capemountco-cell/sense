@@ -12,10 +12,55 @@ public struct HRSample: Codable, Hashable, Sendable {
 
 /// Where a session's heart rate came from.
 public enum SessionSource: String, Codable, Sendable, CaseIterable, Identifiable {
+    /// Sense's own watch app, streaming live over WatchConnectivity.
     case watch
+    /// Heart rate the Apple Watch saves to Apple Health, read on the iPhone. Works without the watch app.
+    case health
+    /// A Bluetooth heart-rate sensor connected to the iPhone.
     case sensor
     public var id: String { rawValue }
-    public var label: String { self == .watch ? "Apple Watch" : "HR sensor" }
+
+    public var label: String {
+        switch self {
+        case .watch: return "Apple Watch"
+        case .health: return "Apple Watch via Health"
+        case .sensor: return "HR sensor"
+        }
+    }
+
+    /// Fits a three-way picker.
+    public var shortLabel: String {
+        switch self {
+        case .watch: return "Watch app"
+        case .health: return "Health"
+        case .sensor: return "Sensor"
+        }
+    }
+
+    /// SF Symbol name.
+    public var symbol: String {
+        switch self {
+        case .watch: return "applewatch"
+        case .health: return "heart.text.square"
+        case .sensor: return "sensor.tag.radiowaves.forward"
+        }
+    }
+
+    /// Sessions this source records on the iPhone (the watch app records its own).
+    public var recordsOnPhone: Bool { self != .watch }
+}
+
+extension HRSample {
+    /// The readings from `incoming` that come after `last`, in time order and without repeats.
+    /// Health delivers samples in batches, sometimes late or out of order; live stats need them in sequence.
+    public static func newer(_ incoming: [HRSample], than last: Date?) -> [HRSample] {
+        var seen = Set<Date>()
+        return incoming
+            .filter { s in last.map { s.time > $0 } ?? true }
+            .filter { $0.bpm >= 25 && $0.bpm <= 250 }
+            .sorted { $0.time < $1.time }
+            .filter { seen.insert($0.time).inserted }
+    }
 }
 
 /// How far from normal a reading is. Negative values are low heart rate, positive are high.

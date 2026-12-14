@@ -16,6 +16,7 @@ struct SenseApp: App {
                 .environmentObject(model.recorder)
                 .environmentObject(model.ble)
                 .environmentObject(model.watch)
+                .environmentObject(model.health.heartRate)
                 .environmentObject(model.cloud)
                 .environmentObject(model.router)
                 .preferredColorScheme(.dark)
@@ -68,6 +69,9 @@ final class AppModel: ObservableObject {
 
     func becameActive() {
         store.refreshWidget()
+        if store.settings.onboarded, store.settings.preferredSource == .health {
+            Task { await health.heartRate.refreshLatest() }
+        }
         Task { await ReminderScheduler.reschedule(store.settings) }
         if store.settings.cloudBackup { Task { await cloud.sync() } }
     }

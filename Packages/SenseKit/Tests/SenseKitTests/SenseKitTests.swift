@@ -266,6 +266,30 @@ final class SenseKitTests: XCTestCase {
         XCTAssertFalse(s.onboarded)
     }
 
+    func testHealthSamplesAreOrderedDedupedAndOnlyNewer() {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        let incoming = [
+            HRSample(time: t0.addingTimeInterval(20), bpm: 90),
+            HRSample(time: t0.addingTimeInterval(5), bpm: 80),   // older than the last one kept
+            HRSample(time: t0.addingTimeInterval(15), bpm: 85),
+            HRSample(time: t0.addingTimeInterval(20), bpm: 90),  // repeat
+            HRSample(time: t0.addingTimeInterval(25), bpm: 0),   // not a real reading
+        ]
+        let out = HRSample.newer(incoming, than: t0.addingTimeInterval(10))
+        XCTAssertEqual(out.map(\.bpm), [85, 90])
+        XCTAssertEqual(HRSample.newer(incoming, than: nil).count, 3)
+    }
+
+    func testHealthSourceDecodesAndIsDefault() throws {
+        XCTAssertEqual(AppSettings().preferredSource, .health)
+        let s = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"preferredSource":"health"}"#.utf8))
+        XCTAssertEqual(s.preferredSource, .health)
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"preferredSource":"watch"}"#.utf8))
+        XCTAssertEqual(old.preferredSource, .watch)
+        XCTAssertTrue(SessionSource.health.recordsOnPhone)
+        XCTAssertFalse(SessionSource.watch.recordsOnPhone)
+    }
+
     func testThresholdSanitizing() {
         var t = Thresholds()
         t.highAbsolute2 = 100

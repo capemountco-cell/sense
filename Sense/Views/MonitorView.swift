@@ -7,6 +7,7 @@ struct MonitorView: View {
     @EnvironmentObject private var recorder: SessionRecorder
     @EnvironmentObject private var ble: BLEHeartRateManager
     @EnvironmentObject private var watch: WatchBridge
+    @EnvironmentObject private var healthHR: HealthHeartRateReader
     @EnvironmentObject private var router: AppRouter
     @State private var path = NavigationPath()
     @State private var showSymptoms = false
@@ -73,7 +74,7 @@ struct MonitorView: View {
                         .monospacedDigit()
                         .foregroundStyle(Palette.foreground)
                 }
-                Text(recorder.runningSource == .watch ? "Recording on your Apple Watch" : "Recording from \(ble.connectedName ?? "your sensor")")
+                Text(recordingLine)
                     .font(SenseFont.regular(16)).foregroundStyle(Palette.secondary)
             } else {
                 Text(greeting)
@@ -87,6 +88,14 @@ struct MonitorView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(22)
         .glass(recorder.isRunning ? Palette.state(recorder.live.state) : Palette.blue, radius: 28)
+    }
+
+    private var recordingLine: String {
+        switch recorder.runningSource {
+        case .watch: return "Recording on your Apple Watch"
+        case .health: return "Reading your Apple Watch through Health"
+        default: return "Recording from \(ble.connectedName ?? "your sensor")"
+        }
     }
 
     private var greeting: String {
@@ -113,8 +122,11 @@ struct MonitorView: View {
                 Button {
                     store.settings.preferredSource = src
                     if src == .sensor { ble.activate() }
+                    if src == .health { Task { await healthHR.refreshLatest() } }
                 } label: {
-                    Label(src.label, systemImage: src == .watch ? "applewatch" : "heart.circle")
+                    Label(src.shortLabel, systemImage: src.symbol)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .font(SenseFont.medium(15))
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .foregroundStyle(on ? Palette.background : Palette.foreground)
@@ -134,6 +146,20 @@ struct MonitorView: View {
 
     private var statusLine: (Bool, String) {
         let src = recorder.runningSource ?? store.settings.preferredSource
+        if src == .health {
+            if recorder.isRunning {
+                if let last = recorder.activeSamples.last {
+                    let age = Date().timeIntervalSince(last.time)
+                    return (age < 120, age < 60 ? "Health · Receiving" : "Health · Last reading \(Format.duration(age)) ago")
+                }
+                return (false, "Health · Waiting for a reading")
+            }
+            if let latest = healthHR.latest {
+                let age = Date().timeIntervalSince(latest.time)
+                return (age < 600, "Health · \(Format.bpm(latest.bpm)) bpm \(age < 60 ? "just now" : "\(Format.duration(age)) ago")")
+            }
+            return (false, "Health · No heart rate yet")
+        }
         if src == .watch {
             if recorder.watchSessionID != nil { return (true, "Apple Watch · Session running") }
             if !watch.isPaired { return (false, "Apple Watch · Not paired") }
@@ -214,6 +240,12 @@ struct MonitorView: View {
                 .disabled(recorder.startingWatch)
                 if store.settings.preferredSource == .sensor, !ble.isConnected {
                     Button("Connect a sensor") { showSensor = true }.buttonStyle(.pill(.ghost))
+                }
+                if store.settings.preferredSource == .health {
+                    Text("For readings every few seconds, start a workout on your Apple Watch (Mind & Body or Other) before you start the session.")
+                        .font(SenseFont.regular(13, relativeTo: .footnote))
+                        .foregroundStyle(Palette.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -339,8 +371,8 @@ struct SessionRow: View {
                     if !session.symptoms.isEmpty {
                         Label("\(session.symptoms.count)", systemImage: "list.bullet.clipboard").foregroundStyle(Palette.amber)
                     }
-                    if session.source == .sensor {
-                        Image(systemName: "sensor.tag.radiowaves.forward").foregroundStyle(Palette.secondary)
+                    if session.source != .watch {
+                        Image(systemName: session.source.symbol).foregroundStyle(Palette.secondary)
                     }
                 }
                 .font(SenseFont.regular(14, relativeTo: .subheadline))
