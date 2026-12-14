@@ -12,7 +12,11 @@ final class DataStore: ObservableObject {
     @Published var settings: AppSettings {
         didSet {
             guard !suppressObservers, settings != oldValue else { return }
+            // Writing a @Published property inside its own didSet runs didSet again; the fresh
+            // timestamp would make every pass look like a change and recurse until the stack overflows.
+            suppressObservers = true
             settings.updatedAt = Date()
+            suppressObservers = false
             writeSettings()
             markDirty(.settings, AppSettingsID.id)
             settingsChanged?(settings)
