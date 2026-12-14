@@ -130,11 +130,29 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SKIP_INSTALL: YES
 
+  SenseUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SenseUITests
+    dependencies:
+      - target: Sense
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.capemount.sense.uitests
+        TEST_TARGET_NAME: Sense
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+
 schemes:
   Sense:
     build:
       targets:
         Sense: all
+    test:
+      config: Debug
+      targets:
+        - SenseUITests
     run:
       config: Debug
     archive:

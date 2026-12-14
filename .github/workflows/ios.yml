@@ -67,3 +67,51 @@ jobs:
           name: Sense-ipa
           path: dist/*.ipa
           if-no-files-found: error
+
+      - name: Onboarding UI test (iPhone simulator)
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[(k,x) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')];c.sort(key=lambda t:t[0]);print(c[-1][1]['udid'])")
+          echo "Simulator: $UDID"
+          xcodebuild test \
+            -project Sense.xcodeproj \
+            -scheme Sense \
+            -destination "id=$UDID" \
+            -derivedDataPath build-sim \
+            -resultBundlePath build-sim/OnboardingUITests.xcresult \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            2>&1 | tee uitest.log | grep -E "error:|Test Case|XCTAssert|\*\* TEST" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" uitest.log
+
+      - name: Crash reports from the simulator
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in ~/Library/Logs/DiagnosticReports/Sense*.ips ~/Library/Logs/DiagnosticReports/*/Sense*.ips; do
+            echo "===== $f"
+            python3 - "$f" <<'PY'
+          import json, sys
+          raw = open(sys.argv[1]).read().split("\n", 1)
+          body = json.loads(raw[1])
+          ex = body.get("exception", {})
+          print("exception:", ex.get("type"), ex.get("signal"), body.get("termination", {}).get("indicator"))
+          for k in ("asi", "lastExceptionBacktrace"):
+              if k in body: print(k, json.dumps(body[k])[:1500])
+          imgs = body.get("usedImages", [])
+          t = next((t for t in body.get("threads", []) if t.get("triggered")), None)
+          if t:
+              for fr in t.get("frames", [])[:30]:
+                  name = imgs[fr["imageIndex"]].get("name", "?") if fr.get("imageIndex", -1) < len(imgs) else "?"
+                  print(" ", name, fr.get("symbol", hex(fr.get("imageOffset", 0))), fr.get("sourceFile", ""), fr.get("sourceLine", ""))
+          PY
+          done
+          grep -E "Fatal error|fatal error|Terminating app|NSInvalidArgumentException|Assertion failed" -A5 uitest.log | head -60 || true
+
+      - name: Upload UI test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OnboardingUITests-xcresult
+          path: build-sim/OnboardingUITests.xcresult
+          if-no-files-found: ignore
+
