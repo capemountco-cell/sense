@@ -27,7 +27,7 @@ struct SummaryView: View {
                     maxChart(w)
                     alertsChart(w)
                     symptomsChart(w)
-                    breatheCard
+                    BreatheCard { router.breatheRequested = true }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
@@ -63,39 +63,19 @@ struct SummaryView: View {
                 Text("Week overview").eyebrow()
             }
             .padding(.bottom, 10)
-            row("You completed", value: "\(w.completedSessions)", tail: "monitoring session\(w.completedSessions == 1 ? "" : "s")",
+            StatRow(head: "You completed", value: "\(w.completedSessions)", tail: "monitoring session\(w.completedSessions == 1 ? "" : "s")",
                 note: "Sessions you started and finished on your Apple Watch or sensor")
-            row("You completed", value: "\(w.exercises)", tail: "exercise\(w.exercises == 1 ? "" : "s")",
+            StatRow(head: "You completed", value: "\(w.exercises)", tail: "exercise\(w.exercises == 1 ? "" : "s")",
                 note: "Breathing cycles you finished")
-            row("You noticed a shift", value: Format.percent(w.shiftNoticedFraction), tail: "of the time",
+            StatRow(head: "You noticed a shift", value: Format.percent(w.shiftNoticedFraction), tail: "of the time",
                 note: "From your check-in after each exercise")
-            row("Your body activated", value: "\(w.activations)", tail: "time\(w.activations == 1 ? "" : "s")",
+            StatRow(head: "Your body activated", value: "\(w.activations)", tail: "time\(w.activations == 1 ? "" : "s")",
                 note: "Heart-rate rises above your thresholds")
-            row("Each activation lasted", value: w.averageActivation.map { Format.duration($0) } ?? "--", tail: "on average",
+            StatRow(head: "Each activation lasted", value: w.averageActivation.map { Format.duration($0) } ?? "--", tail: "on average",
                 note: "From rising to settling again", last: true)
         }
         .padding(20)
         .glass(Palette.orange, radius: 28, intensity: 0.16)
-    }
-
-    private func row(_ head: String, value: String, tail: String, note: String, last: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(head).font(SenseFont.medium(16)).foregroundStyle(Palette.foreground)
-                Text(value)
-                    .font(SenseFont.semibold(15)).monospacedDigit()
-                    .foregroundStyle(Palette.orange)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Palette.orange.opacity(0.15)))
-                Text(tail).font(SenseFont.medium(16)).foregroundStyle(Palette.foreground)
-            }
-            .lineLimit(1).minimumScaleFactor(0.8)
-            Text(note).font(SenseFont.regular(13)).foregroundStyle(Palette.secondary)
-        }
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { if !last { Rectangle().fill(Palette.hairline).frame(height: 1) } }
-        .accessibilityElement(children: .combine)
     }
 
     private func dayLabel(_ d: Date) -> String {
@@ -167,23 +147,5 @@ struct SummaryView: View {
         AxisMarks { _ in
             AxisValueLabel().foregroundStyle(Palette.secondary).font(SenseFont.regular(11))
         }
-    }
-
-    private var breatheCard: some View {
-        Button { router.breatheRequested = true } label: {
-            HStack(spacing: 14) {
-                IconChip(systemName: "wind", tint: Palette.blue)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Need support now?").font(SenseFont.medium(16)).foregroundStyle(Palette.foreground)
-                    Text("Start a guided breathing exercise").font(SenseFont.regular(14)).foregroundStyle(Palette.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(Palette.secondary)
-            }
-            .padding(16)
-            .frame(minHeight: 68)
-            .glass(Palette.blue, radius: 22, intensity: 0.12)
-        }
-        .buttonStyle(.plain)
     }
 }

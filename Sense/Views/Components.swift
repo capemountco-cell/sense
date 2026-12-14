@@ -142,6 +142,60 @@ struct CardHead<Trailing: View>: View {
     }
 }
 
+/// A sentence with its number highlighted, as on the weekly summary: "You completed [3] sessions".
+struct StatRow: View {
+    var head: String
+    var value: String
+    var tail: String
+    var note: String
+    var tint: Color = Palette.orange
+    var last = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(head).font(SenseFont.medium(16)).foregroundStyle(Palette.foreground)
+                Text(value)
+                    .font(SenseFont.semibold(15)).monospacedDigit()
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(tint.opacity(0.15)))
+                    .contentTransition(.numericText())
+                Text(tail).font(SenseFont.medium(16)).foregroundStyle(Palette.foreground)
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+            Text(note).font(SenseFont.regular(13)).foregroundStyle(Palette.secondary)
+        }
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { if !last { Rectangle().fill(Palette.hairline).frame(height: 1) } }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Need support now?" link to the breathing exercise.
+struct BreatheCard: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                IconChip(systemName: "wind", tint: Palette.blue)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Need support now?").font(SenseFont.medium(16)).foregroundStyle(Palette.foreground)
+                    Text("Start a guided breathing exercise").font(SenseFont.regular(14)).foregroundStyle(Palette.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Palette.secondary)
+            }
+            .padding(16)
+            .frame(minHeight: 68)
+            .glass(Palette.blue, radius: 22, intensity: 0.12)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 extension CardHead where Trailing == EmptyView {
     init(icon: String? = nil, title: String, status: String? = nil, color: Color = Palette.secondary) {
         self.init(icon: icon, title: title, status: status, color: color) { EmptyView() }

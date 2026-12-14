@@ -25,10 +25,12 @@ struct MonitorView: View {
                     }
                     .padding(.horizontal, -20)
 
-                    if recorder.isRunning { hero }
-                    liveCard
+                    dayHeading
+                    overviewCard
                     if let id = recorder.justFinished, let s = store.session(id) { finishedCard(s) }
+                    chartCard
                     recentSessions
+                    BreatheCard { router.breatheRequested = true }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
@@ -59,27 +61,18 @@ struct MonitorView: View {
         }
     }
 
-    // MARK: Hero
+    // MARK: Heading
 
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(Date().formatted(.dateTime.weekday(.wide)))
-                .font(SenseFont.regular(14, relativeTo: .subheadline)).foregroundStyle(Palette.secondary)
-            if recorder.isRunning, let start = recorder.sessionStart {
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    Text("Session · \(Format.clock(ctx.date.timeIntervalSince(start)))")
-                        .font(SenseFont.light(32, relativeTo: .largeTitle))
-                        .monospacedDigit()
-                        .foregroundStyle(Palette.foreground)
-                }
-                Text(recordingLine)
-                    .font(SenseFont.regular(16)).foregroundStyle(Palette.secondary)
-            }
+    private var dayHeading: some View {
+        VStack(spacing: 2) {
+            Text(recorder.isRunning ? "Session running" : "Today").eyebrow()
+            Text(Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                .font(SenseFont.regular(17)).foregroundStyle(Palette.foreground)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(22)
-        .glass(recorder.isRunning ? Palette.state(recorder.live.state) : Palette.blue, radius: 28)
+        .frame(maxWidth: .infinity, minHeight: 44)
     }
+
+    // MARK: Overview
 
     private var recordingLine: String {
         switch recorder.runningSource {
@@ -88,8 +81,6 @@ struct MonitorView: View {
         default: return "Recording from \(ble.connectedName ?? "your sensor")"
         }
     }
-
-    // MARK: Live
 
     private var statusLine: (Bool, String) {
         let src = recorder.runningSource ?? recorder.source
@@ -116,40 +107,48 @@ struct MonitorView: View {
         return (ble.isConnected, "\(ble.connectedName ?? store.settings.lastSensorName ?? "HR sensor") · \(ble.status.label)")
     }
 
-    private var liveCard: some View {
+    /// The reading to show: live while a session runs, otherwise the newest one Health has.
+    private var nowReading: (bpm: Double?, note: String) {
+        if let current = recorder.live.current { return (current, "Latest reading") }
+        if !recorder.isRunning, recorder.source == .health, let latest = healthHR.latest {
+            let age = Date().timeIntervalSince(latest.time)
+            return (latest.bpm, "From Apple Health, \(age < 60 ? "just now" : "\(Format.duration(age)) ago")")
+        }
+        return (nil, "Start a session to see live readings")
+    }
+
+    private var overviewCard: some View {
         let live = recorder.live
-        let state = live.state
         let hasData = live.current != nil
-        return VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                StatusDot(on: statusLine.0, label: statusLine.1)
-                Spacer()
-                if hasData {
-                    Text(state.label).eyebrow(Palette.state(state))
+        let tint = hasData ? Palette.state(live.state) : Palette.orange
+        let now = nowReading
+        return VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
+                if recorder.isRunning, let start = recorder.sessionStart {
+                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                        Text("Session · \(Format.clock(ctx.date.timeIntervalSince(start)))")
+                            .font(SenseFont.light(28, relativeTo: .title))
+                            .monospacedDigit()
+                            .foregroundStyle(Palette.foreground)
+                    }
+                    Text(recordingLine).font(SenseFont.regular(14)).foregroundStyle(Palette.secondary)
+                } else {
+                    Text(store.settings.name.isEmpty ? "Heart rate" : "\(store.settings.name)'s heart rate")
+                        .font(SenseFont.light(28, relativeTo: .title)).foregroundStyle(Palette.foreground)
+                }
+                HStack {
+                    StatusDot(on: statusLine.0, label: statusLine.1)
+                    Spacer()
+                    if hasData { Text(live.state.label).eyebrow(Palette.state(live.state)) }
                 }
             }
+            .padding(.bottom, 10)
 
-            HStack(alignment: .center, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: 26))
-                            .foregroundStyle(hasData ? Palette.level(live.level == .none ? .none : live.level) : Palette.tertiary)
-                            .symbolEffect(.pulse, isActive: recorder.isRunning)
-                        BigNumber(value: Format.bpm(live.current), unit: "bpm", size: 64)
-                    }
-                    HStack(spacing: 22) {
-                        metric("µ", Format.bpm(live.mean), "Rolling average")
-                        metric("Δ", Format.signed(live.delta), "Change from average")
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-
-            if live.recent.count >= 2 {
-                LiveChart(samples: live.recent, thresholds: store.settings.thresholds)
-                    .frame(height: 90)
-            }
+            StatRow(head: "Heart rate now", value: Format.bpm(now.bpm), tail: "bpm", note: now.note, tint: tint)
+            StatRow(head: "Rolling average", value: Format.bpm(live.mean), tail: "bpm",
+                    note: "Your level over the last few minutes", tint: tint)
+            StatRow(head: "Change", value: Format.signed(live.delta), tail: "bpm from average",
+                    note: "A sustained rise of 30 or more after standing is worth noting", tint: tint, last: true)
 
             if recorder.isRunning, live.level != .none {
                 HStack(alignment: .top, spacing: 10) {
@@ -160,52 +159,71 @@ struct MonitorView: View {
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.level(live.level).opacity(0.12)))
+                .padding(.top, 10)
             }
 
-            if let stand = recorder.standUpAt { standingProgress(since: stand) }
+            if let stand = recorder.standUpAt { standingProgress(since: stand).padding(.top, 10) }
 
-            if recorder.isRunning {
-                HStack(spacing: 10) {
-                    Button { showSymptoms = true } label: { Label("Symptom", systemImage: "plus") }
-                        .buttonStyle(.pill(.ink))
-                    Button { recorder.markStandUp() } label: { Label(recorder.standUpAt == nil ? "I stood up" : "Stood again", systemImage: "figure.stand") }
-                        .buttonStyle(.pill(.ink))
-                }
-                Button("Stop session") { confirmStop = true }
-                    .buttonStyle(.pill(.danger))
-            } else {
-                Button {
-                    Task { await recorder.start() }
-                } label: {
-                    if recorder.startingWatch {
-                        ProgressView().tint(Palette.background)
-                    } else {
-                        Label("Start session", systemImage: "play.fill")
+            VStack(spacing: 10) {
+                if recorder.isRunning {
+                    HStack(spacing: 10) {
+                        Button { showSymptoms = true } label: { Label("Symptom", systemImage: "plus") }
+                            .buttonStyle(.pill(.ink))
+                        Button { recorder.markStandUp() } label: { Label(recorder.standUpAt == nil ? "I stood up" : "Stood again", systemImage: "figure.stand") }
+                            .buttonStyle(.pill(.ink))
+                    }
+                    Button("Stop session") { confirmStop = true }
+                        .buttonStyle(.pill(.danger))
+                } else {
+                    Button {
+                        Task { await recorder.start() }
+                    } label: {
+                        if recorder.startingWatch {
+                            ProgressView().tint(Palette.background)
+                        } else {
+                            Label("Start session", systemImage: "play.fill")
+                        }
+                    }
+                    .buttonStyle(.pill)
+                    .disabled(recorder.startingWatch)
+                    if recorder.source == .health {
+                        Text("For readings every few seconds, start a workout on your Apple Watch (Mind & Body or Other) first.")
+                            .font(SenseFont.regular(13, relativeTo: .footnote))
+                            .foregroundStyle(Palette.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .buttonStyle(.pill)
-                .disabled(recorder.startingWatch)
-                if recorder.source == .health {
-                    Text("For readings every few seconds, start a workout on your Apple Watch (Mind & Body or Other) before you start the session.")
-                        .font(SenseFont.regular(13, relativeTo: .footnote))
-                        .foregroundStyle(Palette.tertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
+            .padding(.top, 14)
         }
         .padding(20)
-        .glass(hasData ? Palette.state(state) : Palette.blue, radius: 28, intensity: 0.22)
+        .glass(tint, radius: 28, intensity: 0.16)
         .animation(.easeInOut(duration: 0.3), value: recorder.isRunning)
     }
 
-    private func metric(_ symbol: String, _ value: String, _ label: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(symbol).font(SenseFont.regular(18)).foregroundStyle(Palette.secondary)
-            Text(value).font(SenseFont.light(28, relativeTo: .title)).monospacedDigit().foregroundStyle(Palette.foreground)
-                .contentTransition(.numericText())
+    // MARK: Chart
+
+    private var chartCard: some View {
+        let samples = recorder.live.recent
+        let peak = samples.map(\.bpm).max()
+        return VStack(alignment: .leading, spacing: 14) {
+            CardHead(title: "Heart rate · live",
+                     status: peak.map { "Peak \(Format.bpm($0)) bpm" } ?? "No readings yet",
+                     color: Palette.rose)
+            Group {
+                if samples.count >= 2 {
+                    LiveChart(samples: samples, thresholds: store.settings.thresholds)
+                } else {
+                    Text("Your heart rate is drawn here during a session.")
+                        .font(SenseFont.regular(14)).foregroundStyle(Palette.tertiary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .frame(height: 160)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label) \(value)")
+        .padding(18)
+        .glass(Palette.rose, radius: 24, intensity: 0.10)
     }
 
     private func standingProgress(since stand: Date) -> some View {
@@ -254,8 +272,11 @@ struct MonitorView: View {
 
     private var recentSessions: some View {
         VStack(spacing: 10) {
-            SectionTitle(title: "Recent sessions", meta: store.sessions.isEmpty ? nil : "\(store.sessions.count)")
+            CardHead(title: "Recent sessions",
+                     status: store.sessions.isEmpty ? "None yet" : "\(store.sessions.count) saved",
+                     color: Palette.green)
                 .padding(.top, 8)
+                .padding(.horizontal, 4)
             if store.sessions.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "waveform.path.ecg").font(.system(size: 26)).foregroundStyle(Palette.secondary)
