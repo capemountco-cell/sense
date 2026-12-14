@@ -14,12 +14,15 @@ struct SettingsView: View {
     @State private var confirmDeleteAll = false
     @State private var share: ShareItem?
     @FocusState private var nameFocused: Bool
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    ScreenHeader { EmptyView() } trailing: { EmptyView() }
+                    ScreenHeader { EmptyView() } trailing: {
+                        IconButton(systemName: "xmark", label: "Close settings") { dismiss() }
+                    }
                         .padding(.horizontal, -20)
                     Text("Settings").font(SenseFont.light(32, relativeTo: .largeTitle)).foregroundStyle(Palette.foreground)
                         .frame(maxWidth: .infinity, alignment: .leading)

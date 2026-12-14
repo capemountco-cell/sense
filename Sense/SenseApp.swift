@@ -80,10 +80,11 @@ final class AppModel: ObservableObject {
 /// Which tab is showing, and actions requested from outside (widget, notifications).
 @MainActor
 final class AppRouter: ObservableObject {
-    enum Tab: Hashable { case monitor, sessions, summary, settings }
+    enum Tab: Hashable { case monitor, sessions, summary }
     @Published var tab: Tab = .monitor
     @Published var startRequested = false
     @Published var breatheRequested = false
+    @Published var settingsRequested = false
 
     func open(_ url: URL) {
         guard url.scheme == SenseShared.urlScheme else { return }
@@ -95,6 +96,7 @@ final class AppRouter: ObservableObject {
             breatheRequested = true
         case "sessions": tab = .sessions
         case "summary": tab = .summary
+        case "settings": settingsRequested = true
         default: tab = .monitor
         }
     }

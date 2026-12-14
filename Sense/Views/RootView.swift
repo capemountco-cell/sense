@@ -17,6 +17,10 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: store.settings.onboarded)
+        .sheet(isPresented: $router.settingsRequested) {
+            SettingsView()
+                .presentationBackground(Palette.background)
+        }
         .fullScreenCover(isPresented: $router.breatheRequested) {
             BreatheView()
         }
@@ -31,13 +35,12 @@ struct MainTabs: View {
             MonitorView().tag(AppRouter.Tab.monitor).toolbar(.hidden, for: .tabBar)
             SessionsView().tag(AppRouter.Tab.sessions).toolbar(.hidden, for: .tabBar)
             SummaryView().tag(AppRouter.Tab.summary).toolbar(.hidden, for: .tabBar)
-            SettingsView().tag(AppRouter.Tab.settings).toolbar(.hidden, for: .tabBar)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { TabBar(selection: $router.tab) }
     }
 }
 
-/// A floating glass bar: four large targets, the selected one lit.
+/// A floating glass bar: three large targets, the selected one lit.
 struct TabBar: View {
     @Binding var selection: AppRouter.Tab
     @EnvironmentObject private var recorder: SessionRecorder
@@ -53,7 +56,6 @@ struct TabBar: View {
         Item(tab: .monitor, icon: "waveform.path.ecg", title: "Monitor"),
         Item(tab: .sessions, icon: "list.bullet", title: "Sessions"),
         Item(tab: .summary, icon: "chart.bar", title: "Summary"),
-        Item(tab: .settings, icon: "gearshape", title: "Settings"),
     ]
 
     var body: some View {

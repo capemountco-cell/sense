@@ -19,7 +19,7 @@ struct MonitorView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     ScreenHeader {
-                        IconButton(systemName: "wind", label: "Breathing exercise") { router.breatheRequested = true }
+                        IconButton(systemName: "gearshape", label: "Settings") { router.settingsRequested = true }
                     } trailing: {
                         IconButton(systemName: "sensor.tag.radiowaves.forward", label: "Heart-rate sensor") { showSensor = true }
                     }

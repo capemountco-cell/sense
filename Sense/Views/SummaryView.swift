@@ -18,7 +18,9 @@ struct SummaryView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    ScreenHeader { EmptyView() } trailing: {
+                    ScreenHeader {
+                        IconButton(systemName: "gearshape", label: "Settings") { router.settingsRequested = true }
+                    } trailing: {
                         IconButton(systemName: "wind", label: "Breathing exercise") { router.breatheRequested = true }
                     }
                     .padding(.horizontal, -20)

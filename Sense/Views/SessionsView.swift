@@ -3,6 +3,7 @@ import SenseKit
 
 struct SessionsView: View {
     @EnvironmentObject private var store: DataStore
+    @EnvironmentObject private var router: AppRouter
     @State private var filter: Filter = .all
     @State private var share: ShareItem?
     @State private var pendingDelete: SessionRecord?
@@ -17,7 +18,7 @@ struct SessionsView: View {
             ScrollView {
                 LazyVStack(spacing: 10, pinnedViews: []) {
                     ScreenHeader {
-                        EmptyView()
+                        IconButton(systemName: "gearshape", label: "Settings") { router.settingsRequested = true }
                     } trailing: {
                         IconButton(systemName: "square.and.arrow.up", label: "Export all sessions") { exportAll() }
                             .disabled(store.sessions.isEmpty)
