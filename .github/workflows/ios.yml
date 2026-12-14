@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      team_ids:
+        description: "Apple team IDs to build free-account sideload copies for (space separated)"
+        required: false
+        default: "J93BATG9B2"
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -50,12 +55,15 @@ jobs:
         if: failure()
         run: grep -E "error:" -A3 build.log | head -150 || true
 
-      - name: Package IPA
+      - name: Package IPAs
+        env:
+          # Team ID from the Sideloadly install error; each gets its own Sense-<TEAM>.ipa.
+          SENSE_TEAM_IDS: ${{ github.event.inputs.team_ids || 'J93BATG9B2' }}
         run: ./scripts/package_ipa.sh
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: Sense-ipa
-          path: dist/Sense.ipa
+          path: dist/*.ipa
           if-no-files-found: error

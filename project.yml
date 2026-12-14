@@ -55,6 +55,7 @@ targets:
         NSBluetoothAlwaysUsageDescription: Sense connects to your Bluetooth heart-rate sensor to record heart rate during monitoring sessions.
         NSHealthShareUsageDescription: Sense reads heart rate during monitoring sessions to show how your body responds.
         NSHealthUpdateUsageDescription: Sense uses a mind-and-body workout session on Apple Watch to read heart rate in real time.
+        SenseAppGroup: group.com.capemount.sense
         CFBundleURLTypes:
           - CFBundleURLName: com.capemount.sense
             CFBundleURLSchemes: [sense]
@@ -82,6 +83,7 @@ targets:
         CFBundleDisplayName: Sense
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        SenseAppGroup: group.com.capemount.sense
         UIAppFonts: [Figtree-Light.ttf, Figtree-Regular.ttf, Figtree-Medium.ttf, Figtree-SemiBold.ttf]
     settings:
       base:

@@ -2,7 +2,9 @@ import Foundation
 import SenseKit
 
 enum SenseShared {
-    static let appGroup = "group.com.capemount.sense"
+    /// Read from Info.plist so a build re-packaged under another bundle ID (for sideloading
+    /// with a free Apple ID) uses the matching App Group.
+    static let appGroup = (Bundle.main.object(forInfoDictionaryKey: "SenseAppGroup") as? String) ?? "group.com.capemount.sense"
     static let widgetKind = "SenseStatus"
     static let urlScheme = "sense"
 }
