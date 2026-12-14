@@ -69,7 +69,7 @@ final class AppModel: ObservableObject {
 
     func becameActive() {
         store.refreshWidget()
-        if store.settings.onboarded, store.settings.preferredSource == .health {
+        if store.settings.onboarded {
             Task { await health.heartRate.refreshLatest() }
         }
         Task { await ReminderScheduler.reschedule(store.settings) }

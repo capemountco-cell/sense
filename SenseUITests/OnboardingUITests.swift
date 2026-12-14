@@ -34,12 +34,11 @@ final class OnboardingUITests: XCTestCase {
         sleep(5)
         XCTAssertEqual(app.state, .runningForeground, "Sense stopped running after onboarding")
 
-        // A session from Apple Health starts and ends on the phone (no watch app needed).
-        XCTAssertTrue(app.buttons["Health"].exists, "Health source missing from the picker")
-        app.buttons["Health"].tap()
+        // With no sensor or watch app, a session reads Apple Health and runs on the phone.
         app.buttons["Start session"].tap()
         let stop = app.buttons["Stop session"]
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "Health session didn't start")
+        XCTAssertTrue(app.staticTexts["Reading your Apple Watch through Health"].exists, "Session isn't reading from Health")
         stop.tap()
         let end = app.buttons["End session"]
         XCTAssertTrue(end.waitForExistence(timeout: 5), "End confirmation missing")

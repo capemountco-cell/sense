@@ -25,11 +25,9 @@ struct MonitorView: View {
                     }
                     .padding(.horizontal, -20)
 
-                    hero
-                    if !recorder.isRunning { sourcePicker }
+                    if recorder.isRunning { hero }
                     liveCard
                     if let id = recorder.justFinished, let s = store.session(id) { finishedCard(s) }
-                    streakCard
                     recentSessions
                 }
                 .padding(.horizontal, 20)
@@ -76,13 +74,6 @@ struct MonitorView: View {
                 }
                 Text(recordingLine)
                     .font(SenseFont.regular(16)).foregroundStyle(Palette.secondary)
-            } else {
-                Text(greeting)
-                    .font(SenseFont.light(32, relativeTo: .largeTitle))
-                    .foregroundStyle(Palette.foreground)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(nextCheckIn)
-                    .font(SenseFont.regular(16)).foregroundStyle(Palette.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,54 +89,10 @@ struct MonitorView: View {
         }
     }
 
-    private var greeting: String {
-        let h = Calendar.current.component(.hour, from: Date())
-        let part = h < 12 ? "Good morning" : (h < 18 ? "Good afternoon" : "Good evening")
-        return store.settings.name.isEmpty ? part : "\(part), \(store.settings.name)"
-    }
-
-    private var nextCheckIn: String {
-        guard store.settings.remindersEnabled,
-              let next = ReminderTime.next(of: store.settings.reminders, after: Date(), calendar: .current) else {
-            return "Start a session whenever you want to check in."
-        }
-        let day = Calendar.current.isDateInToday(next) ? "" : " tomorrow"
-        return "Next check-in at \(next.shortTime)\(day)"
-    }
-
-    // MARK: Source
-
-    private var sourcePicker: some View {
-        HStack(spacing: 8) {
-            ForEach(SessionSource.allCases) { src in
-                let on = store.settings.preferredSource == src
-                Button {
-                    store.settings.preferredSource = src
-                    if src == .sensor { ble.activate() }
-                    if src == .health { Task { await healthHR.refreshLatest() } }
-                } label: {
-                    Label(src.shortLabel, systemImage: src.symbol)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .font(SenseFont.medium(15))
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .foregroundStyle(on ? Palette.background : Palette.foreground)
-                        .background(Capsule().fill(on ? Palette.foreground : Color.white.opacity(0.06)))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .background(Capsule().fill(Palette.card))
-        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
-    }
-
     // MARK: Live
 
     private var statusLine: (Bool, String) {
-        let src = recorder.runningSource ?? store.settings.preferredSource
+        let src = recorder.runningSource ?? recorder.source
         if src == .health {
             if recorder.isRunning {
                 if let last = recorder.activeSamples.last {
@@ -238,10 +185,7 @@ struct MonitorView: View {
                 }
                 .buttonStyle(.pill)
                 .disabled(recorder.startingWatch)
-                if store.settings.preferredSource == .sensor, !ble.isConnected {
-                    Button("Connect a sensor") { showSensor = true }.buttonStyle(.pill(.ghost))
-                }
-                if store.settings.preferredSource == .health {
+                if recorder.source == .health {
                     Text("For readings every few seconds, start a workout on your Apple Watch (Mind & Body or Other) before you start the session.")
                         .font(SenseFont.regular(13, relativeTo: .footnote))
                         .foregroundStyle(Palette.tertiary)
@@ -304,27 +248,6 @@ struct MonitorView: View {
             .glass(Palette.green, radius: 20, intensity: 0.14)
         }
         .buttonStyle(.plain)
-    }
-
-    // MARK: Streak
-
-    private var streakCard: some View {
-        let dates = store.sessions.filter(\.isFinished).map(\.start)
-        let streak = Streak.current(sessionDates: dates, today: Date(), calendar: store.calendar)
-        let week = Streak.week(sessionDates: dates, containing: Date(), calendar: store.calendar)
-        let todayIndex = (store.calendar.component(.weekday, from: Date()) + 5) % 7
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("\(streak) day\(streak == 1 ? "" : "s") streak").font(SenseFont.regular(16)).foregroundStyle(Palette.foreground)
-                Spacer()
-                Text("This week").font(SenseFont.regular(13)).foregroundStyle(Palette.secondary)
-            }
-            WeekDots(days: week, todayIndex: todayIndex)
-            Text(week[safe: todayIndex] == true ? "Checked in today. Nice." : "Check in today to keep your streak.")
-                .font(SenseFont.regular(14)).foregroundStyle(Palette.secondary)
-        }
-        .padding(18)
-        .glass(Palette.amber, radius: 24, intensity: 0.08)
     }
 
     // MARK: Recent

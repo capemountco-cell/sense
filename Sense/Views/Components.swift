@@ -296,38 +296,6 @@ struct StatusDot: View {
     }
 }
 
-/// The week's days as dots: filled where a session was completed.
-struct WeekDots: View {
-    var days: [Bool]
-    var todayIndex: Int?
-
-    var body: some View {
-        let letters = ["M", "T", "W", "T", "F", "S", "S"]
-        HStack(spacing: 0) {
-            ForEach(0..<7, id: \.self) { i in
-                VStack(spacing: 8) {
-                    ZStack {
-                        Circle().fill(days[safe: i] == true ? Palette.green.opacity(0.9) : Color.white.opacity(0.07))
-                        if i == todayIndex, days[safe: i] != true {
-                            Circle().strokeBorder(Palette.amber.opacity(0.8), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-                        }
-                        if days[safe: i] == true {
-                            Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.background)
-                        }
-                    }
-                    .frame(width: 32, height: 32)
-                    Text(letters[i])
-                        .font(i == todayIndex ? SenseFont.semibold(12, relativeTo: .caption) : SenseFont.regular(12, relativeTo: .caption))
-                        .foregroundStyle(i == todayIndex ? Palette.foreground : Palette.secondary)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(days.filter { $0 }.count) of 7 days with a session this week")
-    }
-}
-
 extension Array {
     subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
 }

@@ -63,7 +63,13 @@ final class SessionRecorder: ObservableObject {
         }
     }
 
-    var source: SessionSource { store.settings.preferredSource }
+    /// Picked automatically: a connected Bluetooth sensor, else Sense's watch app if it's installed,
+    /// else the heart rate the Apple Watch saves to Apple Health.
+    var source: SessionSource {
+        if ble.isConnected { return .sensor }
+        if watch.isPaired, watch.isAppInstalled { return .watch }
+        return .health
+    }
     var isRunning: Bool { active != nil || watchSessionID != nil }
     var runningSource: SessionSource? { active?.source ?? (watchSessionID != nil ? .watch : nil) }
     var sessionStart: Date? { active?.start ?? watchStart }
