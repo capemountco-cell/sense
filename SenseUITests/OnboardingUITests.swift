@@ -48,7 +48,7 @@ final class OnboardingUITests: XCTestCase {
 
         // Settings opens from the header button and closes again.
         // Other tabs' headers can be in the tree too; tap the one on screen.
-        let gear = app.buttons.matching(identifier: "Settings").allElementsBoundByIndex.first { $0.isHittable }
+        let gear = app.buttons.matching(NSPredicate(format: "label == %@", "Settings")).allElementsBoundByIndex.first { $0.isHittable }
         XCTAssertNotNil(gear, "No Settings button on Monitor")
         gear?.tap()
         let close = app.buttons["Close settings"]
