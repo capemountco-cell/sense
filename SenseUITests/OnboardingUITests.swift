@@ -57,16 +57,19 @@ final class OnboardingUITests: XCTestCase {
             for label in ["Allow", "Allow Notifications"] where springboard.buttons[label].exists {
                 springboard.buttons[label].tap(); tapped = true; break
             }
-            if !tapped {
-                for label in ["Turn On All", "Turn On All Categories"] where app.buttons[label].exists || app.staticTexts[label].exists {
-                    (app.buttons[label].exists ? app.buttons[label] : app.staticTexts[label]).tap(); tapped = true; break
+            // The Health sheet is a remote view over onboarding, so "Allow and start" stays in the tree;
+            // find its buttons by the identifiers HealthKit gives them.
+            let healthAllow = app.buttons["UIA.Health.Allow.Button"]
+            if !tapped, healthAllow.exists {
+                if healthAllow.isEnabled {
+                    healthAllow.tap()
+                } else {
+                    app.cells["UIA.Health.AuthSheet.AllCategoryButton"].tap()
                 }
+                tapped = true
             }
             if !tapped, app.navigationBars.buttons["Allow"].exists {
-                app.navigationBars.buttons["Allow"].tap(); tapped = true
-            }
-            if !tapped, app.buttons["Allow"].exists, !app.buttons["Allow and start"].exists {
-                app.buttons["Allow"].tap(); tapped = true
+                app.navigationBars.buttons["Allow"].tap()
             }
             sleep(1)
         }
