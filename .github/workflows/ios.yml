@@ -1,0 +1,61 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E "iphoneos|watchos"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Unit tests (SenseKit)
+        run: swift test --package-path Packages/SenseKit
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build Release (unsigned, iPhone + Apple Watch + widget)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Sense.xcodeproj \
+            -scheme Sense \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*Sense|\*\* BUILD" || true
+          grep -q "\*\* BUILD SUCCEEDED \*\*" build.log
+
+      - name: Show build errors
+        if: failure()
+        run: grep -E "error:" -A3 build.log | head -150 || true
+
+      - name: Package IPA
+        run: ./scripts/package_ipa.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sense-ipa
+          path: dist/Sense.ipa
+          if-no-files-found: error

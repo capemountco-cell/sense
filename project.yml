@@ -1,0 +1,130 @@
+name: Sense
+options:
+  bundleIdPrefix: com.capemount
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+
+packages:
+  SenseKit:
+    path: Packages/SenseKit
+
+targets:
+  Sense:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sense
+        excludes: ["Info.plist"]
+      - path: Shared
+    dependencies:
+      - package: SenseKit
+      - target: SenseWidgets
+        embed: true
+      - target: SenseWatch
+        embed: true
+        copy:
+          destination: productsDirectory
+          subpath: $(CONTENTS_FOLDER_PATH)/Watch
+    entitlements:
+      path: Sense/Sense.entitlements
+    info:
+      path: Sense/Info.plist
+      properties:
+        CFBundleDisplayName: Sense
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        UIBackgroundModes: [bluetooth-central]
+        UIAppFonts: [Figtree-Light.ttf, Figtree-Regular.ttf, Figtree-Medium.ttf, Figtree-SemiBold.ttf]
+        NSBluetoothAlwaysUsageDescription: Sense connects to your Bluetooth heart-rate sensor to record heart rate during monitoring sessions.
+        NSHealthShareUsageDescription: Sense reads heart rate during monitoring sessions to show how your body responds.
+        NSHealthUpdateUsageDescription: Sense uses a mind-and-body workout session on Apple Watch to read heart rate in real time.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.capemount.sense
+            CFBundleURLSchemes: [sense]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.capemount.sense
+        PRODUCT_NAME: Sense
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+  SenseWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SenseWidgets
+        excludes: ["Info.plist"]
+      - path: Shared
+    dependencies:
+      - package: SenseKit
+    entitlements:
+      path: SenseWidgets/SenseWidgets.entitlements
+    info:
+      path: SenseWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Sense
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        UIAppFonts: [Figtree-Light.ttf, Figtree-Regular.ttf, Figtree-Medium.ttf, Figtree-SemiBold.ttf]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.capemount.sense.widgets
+        PRODUCT_NAME: SenseWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+
+  SenseWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: SenseWatch
+        excludes: ["Info.plist"]
+      - path: Shared
+    dependencies:
+      - package: SenseKit
+    entitlements:
+      path: SenseWatch/SenseWatch.entitlements
+    info:
+      path: SenseWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Sense
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.capemount.sense
+        WKBackgroundModes: [workout-processing]
+        UIAppFonts: [Figtree-Light.ttf, Figtree-Regular.ttf, Figtree-Medium.ttf, Figtree-SemiBold.ttf]
+        NSHealthShareUsageDescription: Sense reads heart rate during monitoring sessions to show how your body responds.
+        NSHealthUpdateUsageDescription: Sense runs a mind-and-body workout session so your watch can read heart rate in real time.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.capemount.sense.watchkitapp
+        PRODUCT_NAME: SenseWatch
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SKIP_INSTALL: YES
+
+schemes:
+  Sense:
+    build:
+      targets:
+        Sense: all
+    run:
+      config: Debug
+    archive:
+      config: Release

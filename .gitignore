@@ -1,1 +1,11 @@
-node_modules/
+.DS_Store
+build/
+dist/
+DerivedData/
+*.xcodeproj/
+Packages/SenseKit/.build/
+Packages/SenseKit/.swiftpm/
+Sense/Info.plist
+SenseWatch/Info.plist
+SenseWidgets/Info.plist
+build.log
