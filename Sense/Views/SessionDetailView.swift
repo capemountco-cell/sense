@@ -45,6 +45,7 @@ struct SessionDetailView: View {
                 actions(s)
             }
             .padding(20)
+            .padding(.bottom, TabBar.clearance)
         }
         .scrollDismissesKeyboard(.interactively)
         .onAppear { notes = s.notes }

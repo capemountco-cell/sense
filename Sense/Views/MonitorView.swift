@@ -33,7 +33,7 @@ struct MonitorView: View {
                     BreatheCard { router.breatheRequested = true }
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+                .padding(.bottom, TabBar.clearance)
             }
             .scrollIndicators(.hidden)
             .background(ScreenBackground())

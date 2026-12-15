@@ -42,6 +42,9 @@ struct MainTabs: View {
 
 /// A floating glass bar: three large targets, the selected one lit.
 struct TabBar: View {
+    /// Space to leave under scrolling content so its last controls can scroll clear of the bar.
+    static let clearance: CGFloat = 120
+
     @Binding var selection: AppRouter.Tab
     @EnvironmentObject private var recorder: SessionRecorder
 

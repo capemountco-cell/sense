@@ -42,7 +42,7 @@ struct SessionsView: View {
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+                .padding(.bottom, TabBar.clearance)
             }
             .scrollIndicators(.hidden)
             .background(ScreenBackground())

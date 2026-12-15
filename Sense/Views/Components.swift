@@ -17,6 +17,7 @@ struct PillStyle: ButtonStyle {
             .padding(.horizontal, 22)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: 52)
             .foregroundStyle(foreground)
+            .tint(foreground)
             .background(background, in: Capsule())
             .overlay {
                 if kind == .ghost || kind == .danger {
