@@ -8,14 +8,18 @@ final class HealthAccess: ObservableObject {
     lazy var heartRate = HealthHeartRateReader(store: store)
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
+    /// Why the last permission request failed, if it did (for example a missing Health entitlement).
+    @Published private(set) var lastError: String?
 
     @discardableResult
     func requestAuthorization() async -> Bool {
         guard isAvailable else { return false }
         do {
             try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [HKQuantityType(.heartRate)])
+            lastError = nil
             return true
         } catch {
+            lastError = HealthHeartRateReader.describe(error)
             return false
         }
     }

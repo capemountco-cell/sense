@@ -7,6 +7,8 @@ struct SettingsView: View {
     @EnvironmentObject private var watch: WatchBridge
     @EnvironmentObject private var ble: BLEHeartRateManager
     @EnvironmentObject private var cloud: CloudSync
+    @EnvironmentObject private var healthHR: HealthHeartRateReader
+    @State private var checkingHealth = false
     @State private var addingTime = false
     @State private var newTime = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var notificationsDenied = false
@@ -56,7 +58,10 @@ struct SettingsView: View {
         } message: {
             Text("This can't be undone. If backup is on, it's removed from the backup too.")
         }
-        .task { await checkNotifications() }
+        .task {
+            await checkNotifications()
+            await healthHR.refreshLatest()
+        }
     }
 
     // MARK: Sections
@@ -198,17 +203,35 @@ struct SettingsView: View {
 
     private var devices: some View {
         card("Devices", glow: Palette.blue) {
-            HStack {
-                Image(systemName: "applewatch").font(.system(size: 20)).foregroundStyle(Palette.blue).frame(width: 28)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Apple Watch").font(SenseFont.regular(16)).foregroundStyle(Palette.foreground)
-                    Text(!watch.isPaired ? "Not paired" : (!watch.isAppInstalled ? "Install Sense from the Watch app" : (watch.isReachable ? "Connected" : "Paired · not reachable right now")))
-                        .font(SenseFont.regular(13)).foregroundStyle(Palette.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "applewatch").font(.system(size: 20)).foregroundStyle(Palette.blue).frame(width: 28)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Apple Watch · Health").font(SenseFont.regular(16)).foregroundStyle(Palette.foreground)
+                        Text(healthStatus.text)
+                            .font(SenseFont.regular(13)).foregroundStyle(healthStatus.ok ? Palette.secondary : Palette.rose)
+                    }
+                    Spacer()
+                    Button {
+                        checkingHealth = true
+                        Task {
+                            await healthHR.refreshLatest()
+                            checkingHealth = false
+                        }
+                    } label: {
+                        if checkingHealth { ProgressView() } else { Text("Check") }
+                    }
+                    .font(SenseFont.medium(15))
+                    .frame(minWidth: 64, minHeight: 44)
+                    .accessibilityLabel("Check Health access")
                 }
-                Spacer()
-                Circle().fill(watch.isReachable ? Palette.green : Palette.tertiary).frame(width: 8, height: 8)
+                .frame(minHeight: 52)
+                if healthHR.access == .noData {
+                    Text(HealthHelp.turnOnAccess)
+                        .font(SenseFont.regular(13)).foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .frame(minHeight: 52)
             Button { showSensor = true } label: {
                 HStack {
                     Image(systemName: "sensor.tag.radiowaves.forward").font(.system(size: 18)).foregroundStyle(Palette.rose).frame(width: 28)
@@ -224,6 +247,17 @@ struct SettingsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    private var healthStatus: (text: String, ok: Bool) {
+        switch healthHR.access {
+        case .unknown: return ("Tap Check to test reading heart rate", true)
+        case .noData: return ("Can't see heart rate in Health", false)
+        case .failed(let why): return (why, false)
+        case .working:
+            guard let latest = healthHR.latest else { return ("Reading heart rate", true) }
+            return ("Working · last \(Format.bpm(latest.bpm)) bpm \(latest.time.formatted(.relative(presentation: .named)))", true)
         }
     }
 

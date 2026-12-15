@@ -151,9 +151,12 @@ final class SessionRecorder: ObservableObject {
             store.isLive = true
             store.refreshWidget()
         case .health:
-            await health.requestAuthorization()
             guard health.isAvailable else {
                 notice = "Apple Health isn't available on this device."
+                return
+            }
+            if !(await health.requestAuthorization()), let why = health.lastError {
+                notice = why
                 return
             }
             let start = Date()
@@ -187,13 +190,22 @@ final class SessionRecorder: ObservableObject {
         }
     }
 
-    /// If no reading arrives soon after starting, the watch is probably only sampling every few minutes.
+    /// If no reading arrives soon after starting, work out why and say so.
     private func watchForQuietHealth(sessionID: UUID) {
         healthQuietCheck?.cancel()
         healthQuietCheck = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(45))
+            try? await Task.sleep(for: .seconds(20))
             guard let self, !Task.isCancelled, let s = self.active, s.id == sessionID, s.samples.isEmpty else { return }
-            self.notice = "No heart rate from Health yet. Start a workout on your Apple Watch (Mind & Body or Other) so it saves a reading every few seconds. Readings take a few seconds to reach your iPhone."
+            let access = await self.health.heartRate.refreshLatest()
+            guard !Task.isCancelled, let now = self.active, now.id == sessionID, now.samples.isEmpty else { return }
+            switch access {
+            case .failed(let why):
+                self.notice = why
+            case .noData:
+                self.notice = HealthHelp.turnOnAccess
+            case .working, .unknown:
+                self.notice = HealthHelp.startWorkout
+            }
         }
     }
 
@@ -278,4 +290,10 @@ final class SessionRecorder: ObservableObject {
         }
         notice = nil
     }
+}
+
+/// What to tell someone when Health readings don't arrive.
+enum HealthHelp {
+    static let turnOnAccess = "Sense can't see any heart rate in Apple Health. iPhone apps can't see Health data until you allow it: open the Settings app, then Privacy & Security → Health → Sense, and turn on Heart Rate. Then start the session again."
+    static let startWorkout = "No new heart rate from Health yet. Start a workout on your Apple Watch (Mind & Body or Other) so it saves a reading every few seconds. Readings take a few seconds to reach your iPhone."
 }
